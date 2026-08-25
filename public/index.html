@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>rbot - ROS 2 Jazzy & Gazebo Industrial Humanoid Simulator</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation Header -->
+        <header class="top-bar">
+            <div class="logo-group">
+                <span class="logo-icon">🤖</span>
+                <div class="logo-text">
+                    <h1>rbot Industrial Humanoid Core</h1>
+                    <span class="sub-title">ROS 2 Jazzy & Gazebo Industrial Autonomous Mobile Robot Reference Stack</span>
+                </div>
+            </div>
+            
+            <div class="header-controls">
+                <div class="telemetry-badge" id="robot-status-badge">SYSTEM READY</div>
+                <button class="btn btn-danger" id="estop-btn">🛑 EMERGENCY STOP</button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Split View -->
+        <main class="main-content">
+            <!-- Left Panel: Dual Viewports (Industrial Factory Canvas & SLAM RViz View) -->
+            <section class="viewport-section">
+                <div class="viewports-grid">
+                    <!-- Industrial Factory Canvas View -->
+                    <div class="viewport-card">
+                        <div class="viewport-header">
+                            <h2>🏭 Industrial Warehouse Floor (Click Map to Mark Target Pin)</h2>
+                            <span class="fps-indicator">60 FPS Smooth</span>
+                        </div>
+                        <div class="canvas-wrapper">
+                            <canvas id="sim-canvas" width="600" height="600"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- SLAM RViz Map View -->
+                    <div class="viewport-card">
+                        <div class="viewport-header">
+                            <h2>🗺️ SLAM Occupancy Grid Map (2D RViz Mapping)</h2>
+                            <span class="resolution-tag">0.1m Resolution</span>
+                        </div>
+                        <div class="canvas-wrapper">
+                            <canvas id="slam-canvas" width="600" height="600"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Control Dashboard & Distance Telemetry -->
+            <aside class="dashboard-sidebar">
+                <!-- Navigation Target Card -->
+                <div class="card nav-target-card">
+                    <div class="card-header">
+                        <h3>🎯 Fast Target Dispatch Control</h3>
+                        <span class="badge" id="nav-mode-badge">IDLE</span>
+                    </div>
+                    <div class="nav-target-body">
+                        <p class="instruction-text">Click anywhere on the Industrial Factory map to mark a location pin. The Humanoid will calculate the fastest route and sprint to the target!</p>
+                        
+                        <div class="metrics-grid">
+                            <div class="metric-box">
+                                <span class="metric-label">Target Location</span>
+                                <span class="metric-value" id="target-coords-display">Not Set</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="metric-label">Remaining Distance</span>
+                                <span class="metric-value" id="nav-remaining-dist">0.00 m</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="metric-label">ETA Countdown</span>
+                                <span class="metric-value highlight" id="nav-eta-display">0.0 s</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="metric-label">Path Nodes</span>
+                                <span class="metric-value" id="nav-node-count">0</span>
+                            </div>
+                        </div>
+
+                        <div class="mode-toggles">
+                            <button class="btn btn-primary" id="auto-patrol-btn">🔄 Enable Auto Patrol</button>
+                            <button class="btn btn-secondary" id="clear-target-btn">✖ Clear Target</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Speed Tuning Controls (Linear & Angular Slider) -->
+                <div class="card speed-tuning-card">
+                    <div class="card-header">
+                        <h3>⚡ Speed & Angular Rotation Tuner</h3>
+                    </div>
+                    <div class="card-body">
+                        <!-- Linear Speed Slider -->
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <label for="linear-speed-slider">Max Sprint Speed (Linear Velocity):</label>
+                                <span class="slider-value" id="linear-speed-val">1.6 m/s</span>
+                            </div>
+                            <input type="range" id="linear-speed-slider" min="0.2" max="3.0" step="0.1" value="1.6">
+                        </div>
+
+                        <!-- Angular Rotation Speed Slider -->
+                        <div class="slider-group" style="margin-top: 15px;">
+                            <div class="slider-header">
+                                <label for="angular-speed-slider">Max Angular Rotation Speed (Axis Spin):</label>
+                                <span class="slider-value" id="angular-speed-val" style="color: #38bdf8;">4.0 rad/s</span>
+                            </div>
+                            <input type="range" id="angular-speed-slider" min="0.5" max="8.0" step="0.2" value="4.0">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Continuous Obstacle Distance Diagnostics Dashboard -->
+                <div class="card distance-dashboard-card">
+                    <div class="card-header">
+                        <h3>📡 Continuous Obstacle Distance Sensor Dashboard</h3>
+                        <span class="risk-badge risk-safe" id="risk-level-badge">SAFE</span>
+                    </div>
+                    <div class="card-body">
+                        <!-- Real-time Obstacle Distance Meters -->
+                        <div class="distance-meters">
+                            <div class="meter-item">
+                                <div class="meter-label">
+                                    <span>FRONT OBSTACLE</span>
+                                    <span id="dist-front-val">9.00 m</span>
+                                </div>
+                                <div class="meter-bar-bg">
+                                    <div class="meter-bar-fill" id="meter-front" style="width: 100%;"></div>
+                                </div>
+                            </div>
+
+                            <div class="meter-item">
+                                <div class="meter-label">
+                                    <span>REAR OBSTACLE</span>
+                                    <span id="dist-rear-val">9.00 m</span>
+                                </div>
+                                <div class="meter-bar-bg">
+                                    <div class="meter-bar-fill" id="meter-rear" style="width: 100%;"></div>
+                                </div>
+                            </div>
+
+                            <div class="meter-item">
+                                <div class="meter-label">
+                                    <span>LEFT OBSTACLE</span>
+                                    <span id="dist-left-val">9.00 m</span>
+                                </div>
+                                <div class="meter-bar-bg">
+                                    <div class="meter-bar-fill" id="meter-left" style="width: 100%;"></div>
+                                </div>
+                            </div>
+
+                            <div class="meter-item">
+                                <div class="meter-label">
+                                    <span>RIGHT OBSTACLE</span>
+                                    <span id="dist-right-val">9.00 m</span>
+                                </div>
+                                <div class="meter-bar-bg">
+                                    <div class="meter-bar-fill" id="meter-right" style="width: 100%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Closest Obstacle Diagnostic -->
+                        <div class="closest-diagnostic">
+                            <div class="diag-box">
+                                <span class="diag-label">Closest Distance</span>
+                                <span class="diag-val" id="closest-dist-val">9.00 m</span>
+                            </div>
+                            <div class="diag-box">
+                                <span class="diag-label">Relative Angle</span>
+                                <span class="diag-val" id="closest-angle-val">0°</span>
+                            </div>
+                            <div class="diag-box">
+                                <span class="diag-label">2cm Safety Guard</span>
+                                <span class="diag-val" style="color: #10b981;">ACTIVE</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual Teleop Control D-Pad -->
+                <div class="card teleop-card">
+                    <div class="card-header">
+                        <h3>🎮 Manual Keyboard & D-Pad Teleop</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="dpad">
+                            <button class="dpad-btn up" id="btn-up">▲</button>
+                            <button class="dpad-btn left" id="btn-left">◀</button>
+                            <button class="dpad-btn stop" id="btn-stop">⏹</button>
+                            <button class="dpad-btn right" id="btn-right">▶</button>
+                            <button class="dpad-btn down" id="btn-down">▼</button>
+                        </div>
+                        <p class="keyboard-tip">Keyboard: Use Arrow Keys or W/A/S/D to drive manually.</p>
+                    </div>
+                </div>
+
+                <!-- System Console Logs -->
+                <div class="card log-card">
+                    <div class="card-header">
+                        <h3>📋 System Console Output</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="log-stream" id="log-stream">
+                            <div class="log-line info">[INIT] rbot Humanoid Simulator initialized.</div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Application Scripts -->
+    <script src="robot_sim.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
